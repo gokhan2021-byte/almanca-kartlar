@@ -61,7 +61,19 @@ button.ikincil { border: 1px solid var(--cizgi); width: 100%; }
 .desteler { display: flex; flex-direction: column; gap: 12px; }
 .deste { display: flex; background: var(--kart); border-radius: 16px; overflow: hidden; }
 .deste-calis { flex: 1; display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px; border-radius: 0; }
-.seviye { font-size: 26px; font-weight: 800; color: var(--vurgu); width: 42px; }
+.seviye { font-size: 26px; font-weight: 800; color: var(--vurgu); width: 68px; flex: none; }
+.seviye.fiil { font-size: 16px; }
+.etiket { display: inline-block; font-size: 13px; font-weight: 700; color: var(--vurgu); border: 1px solid var(--vurgu); border-radius: 8px; padding: 1px 8px; margin: 0 8px 8px 0; }
+.kelime-listesi .etiket { margin-bottom: 0; font-size: 12px; }
+.durum-adi { font-size: 30px; font-weight: 700; color: var(--vurgu); }
+.durum-adi.A { color: var(--der); }
+.durum-adi.D { color: var(--die); }
+.kalip { margin-top: 8px; font-size: 19px; font-weight: 600; }
+.perfekt { font-size: 30px; font-weight: 700; }
+.duzen { margin-top: 10px; font-weight: 700; color: var(--das); }
+.duzen.u, .duzen.k { color: var(--die); }
+.anlam.kucuk { font-size: 21px; margin-top: 16px; }
+.kelime-listesi .ayrinti { font-weight: 600; font-size: 15px; }
 .bilgi { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .bilgi small { color: var(--soluk); }
 .cubuk { display: block; height: 4px; border-radius: 2px; background: var(--cizgi); overflow: hidden; }

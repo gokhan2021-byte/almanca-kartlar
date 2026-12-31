@@ -1,7 +1,7 @@
 // Tüm dosyaları telefona kaydeder; uygulama internetsiz açılır.
 // Bir dosya değiştirilirse SURUM artırılmalı.
-var SURUM = 'almanca-kartlar-1';
-var DOSYALAR = ['./', 'app.css', 'app.js', 'srs.js', 'a1.js', 'a2.js', 'b1.js', 'b2.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+var SURUM = 'almanca-kartlar-2';
+var DOSYALAR = ['./', 'app.css', 'app.js', 'srs.js', 'a1.js', 'a2.js', 'b1.js', 'b2.js', 'fiiller.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', function (olay) {
   olay.waitUntil(

@@ -7,16 +7,47 @@
     { id: 'a1', ad: 'A1', alt: 'Başlangıç' },
     { id: 'a2', ad: 'A2', alt: 'Temel' },
     { id: 'b1', ad: 'B1', alt: 'Orta' },
-    { id: 'b2', ad: 'B2', alt: 'Orta üstü' }
+    { id: 'b2', ad: 'B2', alt: 'Orta üstü' },
+    { id: 'akk', ad: 'Akk/Dat', alt: 'Fiiller: hangi hal?', baslik: 'Akk / Dat', birim: 'fiil', tur: 'hal' },
+    { id: 'perf', ad: 'Perfekt', alt: 'Fiiller: regelmäßig mi?', baslik: 'Perfekt', birim: 'fiil', tur: 'perfekt' }
   ];
+  var DURUM = { A: 'Akkusativ', D: 'Dativ', AD: 'Akkusativ + Dativ', G: 'Genitiv', AG: 'Akkusativ + Genitiv' };
+  var TUR = { r: 'regelmäßig', u: 'unregelmäßig', k: 'unregelmäßig (gemischt)' };
+  var ACIKLAMA = 'Büyük yazı: fiilin edatsız nesnesinin hali. Böyle bir nesnesi yoksa edattan sonraki hal. jdm. = birine (Dativ), jdn. = birini (Akkusativ), etw. = bir şey.';
+  // Yazımı düzeltilen kelimeler eski kimliğini korur, ilerleme silinmesin
+  var ESKI_KIMLIK = {
+    'a1:wehtun': 'a1:weh tun',
+    'b2:sich auswirken': 'b2:auswirken',
+    'b2:sich befassen': 'b2:befassen',
+    'b2:sich erstrecken': 'b2:erstrecken',
+    'b2:sich sträuben': 'b2:sträuben',
+    'b2:sich vergegenwärtigen': 'b2:vergegenwärtigen'
+  };
+  function deste(id) { return DESTELER.filter(function (d) { return d.id === id; })[0]; }
+  function desteAdi(id) { return deste(id).baslik || deste(id).ad; }
+  function birim(id) { return deste(id).birim || 'kelime'; }
   var ekran = document.getElementById('ekran');
 
   /* ---------- Kelimeler ---------- */
 
-  function ayristir(metin, deste) {
+  function ayristir(metin, desteId) {
     return metin.split('\n').filter(Boolean).map(function (satir) {
       var p = satir.split('|');
-      return { id: deste + ':' + p[0], kelime: p[0], ek: p[1], tr: p[2], ornek: p[3] };
+      var id = desteId + ':' + p[0];
+      return { id: ESKI_KIMLIK[id] || id, kelime: p[0], ek: p[1], tr: p[2], ornek: p[3] };
+    });
+  }
+
+  var fiiller = (window.FIILLER || '').split('\n').filter(Boolean).map(function (satir) {
+    var p = satir.split('|');
+    return { kelime: p[0], seviye: p[1], durum: p[2], kalip: p[3], durumOrnek: p[4], tr: p[5], perfekt: p[6], perfektTur: p[7], perfektOrnek: p[8], not: p[9] };
+  });
+
+  function fiilKartlari(desteId) {
+    return fiiller.filter(function (f) { return desteId === 'perf' || f.durum !== 'N'; }).map(function (f) {
+      var k = { id: desteId + ':' + f.kelime, ornek: desteId === 'perf' ? f.perfektOrnek : f.durumOrnek };
+      Object.keys(f).forEach(function (a) { k[a] = f[a]; });
+      return k;
     });
   }
 
@@ -35,8 +66,16 @@
   var kelimeler = {};
   var yeniSira = {};
   DESTELER.forEach(function (d, i) {
-    kelimeler[d.id] = ayristir((window.DECKS || {})[d.id] || '', d.id);
-    yeniSira[d.id] = karistir(kelimeler[d.id], 1009 + i);
+    if (d.tur) {
+      // Fiiller A1'den B2'ye gelir, her seviyenin içi karışıktır
+      kelimeler[d.id] = fiilKartlari(d.id);
+      yeniSira[d.id] = ['a1', 'a2', 'b1', 'b2'].reduce(function (sira, s, j) {
+        return sira.concat(karistir(kelimeler[d.id].filter(function (k) { return k.seviye === s; }), 2003 + 10 * i + j));
+      }, []);
+    } else {
+      kelimeler[d.id] = ayristir((window.DECKS || {})[d.id] || '', d.id);
+      yeniSira[d.id] = karistir(kelimeler[d.id], 1009 + i);
+    }
   });
 
   /* ---------- Kayıt ---------- */
@@ -122,6 +161,39 @@
     return m ? ' ' + m[1] : '';
   }
 
+  function seviyeEtiketi(seviye) {
+    return el('span', { class: 'etiket' }, seviye.toUpperCase());
+  }
+
+  function kartIcerigi(tur, kart, acik) {
+    var parcalar = [];
+    if (!tur) {
+      parcalar.push(el('div', { class: 'kelime' + artikelSinifi(kart.kelime), lang: 'de' }, kart.kelime));
+      if (!acik) return parcalar;
+      if (kart.ek) parcalar.push(el('div', { class: 'ek', lang: 'de' }, kart.ek));
+      parcalar.push(el('hr'), el('div', { class: 'anlam' }, kart.tr), el('div', { class: 'ornek', lang: 'de' }, kart.ornek));
+      return parcalar;
+    }
+    parcalar.push(seviyeEtiketi(kart.seviye), el('div', { class: 'kelime', lang: 'de' }, kart.kelime));
+    if (!acik) {
+      parcalar.push(el('div', { class: 'ek' }, tur === 'hal' ? 'Akkusativ mi, Dativ mi, ikisi mi?' : 'Perfekt nasıl? Regelmäßig mi?'));
+      return parcalar;
+    }
+    parcalar.push(el('hr'));
+    if (tur === 'hal') {
+      parcalar.push(
+        el('div', { class: 'durum-adi ' + kart.durum, lang: 'de' }, DURUM[kart.durum]),
+        el('div', { class: 'kalip', lang: 'de' }, kart.kalip));
+    } else {
+      parcalar.push(
+        el('div', { class: 'perfekt', lang: 'de' }, kart.perfekt),
+        el('div', { class: 'duzen ' + kart.perfektTur, lang: 'de' }, TUR[kart.perfektTur]),
+        kart.not ? el('div', { class: 'ek' }, kart.not) : null);
+    }
+    parcalar.push(el('div', { class: 'anlam kucuk' }, kart.tr), el('div', { class: 'ornek', lang: 'de' }, kart.ornek));
+    return parcalar.filter(Boolean);
+  }
+
   function baslik(metin, sag) {
     return el('header', { class: 'ust' },
       el('button', { class: 'duz', onclick: anaSayfa }, '‹ Ana sayfa'),
@@ -150,10 +222,10 @@
       cubuk.firstChild.style.width = (toplam ? 100 * g / toplam : 0) + '%';
       liste.appendChild(el('section', { class: 'deste' },
         el('button', { class: 'deste-calis', onclick: function () { calis(d.id); } },
-          el('span', { class: 'seviye' }, d.ad),
+          el('span', { class: 'seviye' + (d.tur ? ' fiil' : '') }, d.ad),
           el('span', { class: 'bilgi' },
             el('strong', null, bitti ? 'Bugünlük tamam ✓' : s.tekrar.length + ' tekrar · ' + s.yeni.length + ' yeni'),
-            el('small', null, d.alt + ' · ' + g + ' / ' + toplam + ' kelime görüldü'),
+            el('small', null, d.alt + ' · ' + g + ' / ' + toplam + ' ' + birim(d.id) + ' görüldü'),
             cubuk)),
         el('button', { class: 'duz liste-ac', onclick: function () { listeSayfasi(d.id); } }, 'Liste')));
     });
@@ -181,22 +253,14 @@
     kartGoster(deste, kart, s, acik);
   }
 
-  function kartGoster(deste, kart, s, acik) {
-    var ad = deste.toUpperCase();
+  function kartGoster(desteId, kart, s, acik) {
     var geri = geriAlinacak.length
-      ? el('button', { class: 'duz', onclick: function () { geriAl(deste); } }, 'Geri al')
+      ? el('button', { class: 'duz', onclick: function () { geriAl(desteId); } }, 'Geri al')
       : null;
 
-    var govde = el('div', { class: 'kart' + (acik ? ' acik' : '') },
-      el('div', { class: 'kelime' + artikelSinifi(kart.kelime), lang: 'de' }, kart.kelime));
-    if (acik) {
-      if (kart.ek) govde.appendChild(el('div', { class: 'ek', lang: 'de' }, kart.ek));
-      govde.appendChild(el('hr'));
-      govde.appendChild(el('div', { class: 'anlam' }, kart.tr));
-      govde.appendChild(el('div', { class: 'ornek', lang: 'de' }, kart.ornek));
-    } else {
-      govde.onclick = function () { kartGoster(deste, kart, s, true); };
-    }
+    var govde = el('div', { class: 'kart' + (acik ? ' acik' : '') });
+    kartIcerigi(deste(desteId).tur, kart, acik).forEach(function (p) { govde.appendChild(p); });
+    if (!acik) govde.onclick = function () { kartGoster(desteId, kart, s, true); };
 
     var alt;
     if (acik) {
@@ -204,17 +268,17 @@
       alt = el('div', { class: 'alt uc' });
       [['zor', 'Zor'], ['orta', 'Orta'], ['kolay', 'Kolay']].forEach(function (c) {
         var gun = SRS.gunSayisi(onceki, c[0]);
-        alt.appendChild(el('button', { class: c[0], onclick: function () { cevapVer(deste, kart, c[0]); } },
+        alt.appendChild(el('button', { class: c[0], onclick: function () { cevapVer(desteId, kart, c[0]); } },
           el('strong', null, c[1]), el('small', null, gun + ' gün')));
       });
     } else {
       alt = el('div', { class: 'alt' },
-        el('button', { class: 'ana', onclick: function () { kartGoster(deste, kart, s, true); } }, 'Cevabı göster'));
+        el('button', { class: 'ana', onclick: function () { kartGoster(desteId, kart, s, true); } }, 'Cevabı göster'));
     }
 
     goster(
-      baslik(ad, geri),
-      el('p', { class: 'sayac' }, s.tekrar.length + ' tekrar · ' + s.yeni.length + ' yeni' + (veri.kartlar[kart.id] ? '' : ' · bu kelime yeni')),
+      baslik(desteAdi(desteId), geri),
+      el('p', { class: 'sayac' }, s.tekrar.length + ' tekrar · ' + s.yeni.length + ' yeni' + (veri.kartlar[kart.id] ? '' : ' · bu ' + birim(desteId) + ' yeni')),
       kayitUyarisi(),
       govde,
       alt);
@@ -274,10 +338,10 @@
       : null;
 
     goster(
-      baslik(deste.toUpperCase(), geri),
+      baslik(desteAdi(deste), geri),
       el('div', { class: 'kart acik' },
         el('div', { class: 'kelime' }, 'Bugünlük bitti ✓'),
-        el('div', { class: 'ornek' }, enYakin === null ? 'Bekleyen tekrar yok.' : 'Sıradaki tekrar ' + gunMetni(enYakin - g) + ': ' + adet + ' kelime.')),
+        el('div', { class: 'ornek' }, enYakin === null ? 'Bekleyen tekrar yok.' : 'Sıradaki tekrar ' + gunMetni(enYakin - g) + ': ' + adet + ' ' + birim(deste) + '.')),
       el('div', { class: 'alt' },
         kalanYeni > 0 ? el('button', {
           class: 'ana',
@@ -288,7 +352,7 @@
             kaydet();
             calis(deste);
           }
-        }, Math.min(10, kalanYeni) + ' yeni kelime daha') : null));
+        }, Math.min(10, kalanYeni) + ' yeni ' + birim(deste) + ' daha') : null));
   }
 
   /* ---------- Liste ---------- */
@@ -297,34 +361,39 @@
     return metin.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss');
   }
 
-  function listeSayfasi(deste) {
+  function listeSayfasi(desteId) {
     sayfa = 'liste';
     var g = bugun();
-    var satirlar = kelimeler[deste].slice().sort(function (a, b) {
+    var tur = deste(desteId).tur;
+    var satirlar = kelimeler[desteId].slice().sort(function (a, b) {
       var x = a.kelime.replace(/^(der|die|das|sich) /, '');
       var y = b.kelime.replace(/^(der|die|das|sich) /, '');
       return x.localeCompare(y, 'de');
     }).map(function (k) {
       var s = veri.kartlar[k.id];
+      var ayrinti = !tur ? k.ek : tur === 'hal' ? DURUM[k.durum] + ' · ' + k.kalip : k.perfekt + ' · ' + TUR[k.perfektTur] + (k.not ? ' · ' + k.not : '');
       var dugum = el('li', null,
         el('div', null,
+          tur ? seviyeEtiketi(k.seviye) : null,
           el('b', { class: artikelSinifi(k.kelime).trim(), lang: 'de' }, k.kelime),
-          k.ek ? el('small', { lang: 'de' }, ' ' + k.ek) : null),
+          !tur && k.ek ? el('small', { lang: 'de' }, ' ' + k.ek) : null),
+        tur ? el('div', { class: 'ayrinti', lang: 'de' }, ayrinti) : null,
         el('div', null, k.tr),
         el('div', { class: 'ornek', lang: 'de' }, k.ornek),
         s ? el('div', { class: 'zaman' }, 'Tekrar: ' + gunMetni(s.d - g)) : null);
-      return { dugum: dugum, ara: sadelestir(k.kelime + ' ' + k.tr) };
+      return { dugum: dugum, ara: sadelestir(k.kelime + ' ' + k.tr + (tur ? ' ' + k.seviye + ' ' + ayrinti : '')) };
     });
     var ul = el('ul', { class: 'kelime-listesi' });
     satirlar.forEach(function (s) { ul.appendChild(s.dugum); });
     var arama = el('input', {
-      type: 'search', placeholder: 'Almanca veya Türkçe ara', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
+      type: 'search', placeholder: tur === 'hal' ? 'Fiil, anlam, b1, dativ…' : tur ? 'Fiil, anlam, b1, unregelmäßig…' : 'Almanca veya Türkçe ara', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
       oninput: function () {
         var a = sadelestir(arama.value.trim());
         satirlar.forEach(function (s) { s.dugum.hidden = a !== '' && s.ara.indexOf(a) === -1; });
       }
     });
-    goster(baslik(deste.toUpperCase() + ' · ' + kelimeler[deste].length + ' kelime'), arama, ul);
+    goster(baslik(desteAdi(desteId) + ' · ' + kelimeler[desteId].length + ' ' + birim(desteId)),
+      tur === 'hal' ? el('p', { class: 'sayac' }, ACIKLAMA) : null, arama, ul);
   }
 
   /* ---------- Ayarlar ve yedek ---------- */
@@ -400,7 +469,7 @@
     goster(
       baslik('Ayarlar'),
       el('section', { class: 'kutu' },
-        el('h3', null, 'Günde kaç yeni kelime? (her seviye için)'),
+        el('h3', null, 'Günde kaç yeni kart? (her sekme için)'),
         secim),
       el('section', { class: 'kutu' },
         el('h3', null, 'Yedek'),
@@ -409,8 +478,11 @@
         el('label', { for: 'dosya' }, 'Yedekten geri yükle:'),
         dosyaSec),
       el('section', { class: 'kutu' },
+        el('h3', null, 'Akk / Dat sekmesi'),
+        el('p', null, ACIKLAMA)),
+      el('section', { class: 'kutu' },
         el('h3', null, 'Tekrar kuralı'),
-        el('p', null, 'Zor: 1 gün sonra. Orta: 2 gün sonra. Kolay: 4 gün sonra; aynı kelimede art arda Kolay dersen 8, 16, 32... gün. Zor veya Orta dersen Kolay yine 4 günden başlar.')),
+        el('p', null, 'Zor: 1 gün sonra. Orta: 2 gün sonra. Kolay: 4 gün sonra; aynı kartta art arda Kolay dersen 8, 16, 32... gün. Zor veya Orta dersen Kolay yine 4 günden başlar.')),
       mesaj);
   }
 
@@ -433,7 +505,7 @@
       durumYaz('İnternetsiz kayıt yapılamadı. İnternet açıkken tekrar aç.');
     });
     navigator.serviceWorker.ready.then(function () {
-      return Promise.all(['a1.js', 'a2.js', 'b1.js', 'b2.js', 'app.js'].map(function (f) { return caches.match(f); }));
+      return Promise.all(['a1.js', 'a2.js', 'b1.js', 'b2.js', 'fiiller.js', 'app.js'].map(function (f) { return caches.match(f); }));
     }).then(function (sonuc) {
       if (sonuc.every(Boolean)) durumYaz('✓ İnternetsiz kullanıma hazır');
     });
